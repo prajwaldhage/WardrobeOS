@@ -1,0 +1,75 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --font-sans: 'Geist', 'Geist Fallback';
+  --font-serif: 'Instrument Serif', 'Georgia', serif;
+  --radius-sm: 0.35rem;
+  --radius-md: 0.55rem;
+  --radius-lg: 0.7rem;
+  --radius-xl: 0.9rem;
+}
+
+:root {
+  color-scheme: light;
+  --background: oklch(0.975 0.012 88);
+  --foreground: oklch(0.22 0.025 154);
+  --card: oklch(0.995 0.006 88);
+  --card-foreground: oklch(0.22 0.025 154);
+  --popover: oklch(0.995 0.006 88);
+  --popover-foreground: oklch(0.22 0.025 154);
+  --primary: oklch(0.36 0.075 154);
+  --primary-foreground: oklch(0.98 0.012 88);
+  --secondary: oklch(0.93 0.025 88);
+  --secondary-foreground: oklch(0.27 0.035 154);
+  --muted: oklch(0.94 0.018 88);
+  --muted-foreground: oklch(0.5 0.035 154);
+  --accent: oklch(0.91 0.04 154);
+  --accent-foreground: oklch(0.3 0.06 154);
+  --border: oklch(0.87 0.025 88);
+  --input: oklch(0.82 0.025 88);
+  --ring: oklch(0.5 0.08 154);
+  --sidebar: oklch(0.955 0.02 88);
+  --sidebar-foreground: oklch(0.22 0.025 154);
+}
+
+* { @apply border-border outline-ring/50; }
+html { background: var(--background); }
+body { @apply bg-background text-foreground font-sans; }
+button, input, select { font: inherit; }
+
+.item-image { @apply flex h-56 items-start gap-2 p-3; background-color: oklch(0.91 0.03 88); }
+.item-image-sand { background: linear-gradient(145deg, oklch(0.82 0.05 83), oklch(0.92 0.04 80)); }
+.item-image-ink { background: linear-gradient(145deg, oklch(0.25 0.035 200), oklch(0.42 0.06 190)); }
+.item-image-cognac { background: linear-gradient(145deg, oklch(0.52 0.09 57), oklch(0.7 0.11 67)); }
+.item-image-moss { background: linear-gradient(145deg, oklch(0.45 0.07 120), oklch(0.66 0.08 120)); }
+.item-image-chalk { background: linear-gradient(145deg, oklch(0.9 0.02 90), oklch(0.98 0.01 90)); }
+.item-image-oat { background: linear-gradient(145deg, oklch(0.75 0.06 83), oklch(0.88 0.07 84)); }
+.item-image-new { background: linear-gradient(145deg, oklch(0.88 0.04 154), oklch(0.78 0.08 154)); }
+.metric-tile { @apply border border-border bg-background p-4; }
+.outfit-panel { min-height: 180px; }
+.outfit-panel-one { background: linear-gradient(160deg, oklch(0.82 0.05 83) 0 48%, oklch(0.34 0.05 154) 48%); }
+.outfit-panel-two { background: linear-gradient(160deg, oklch(0.91 0.02 90) 0 46%, oklch(0.53 0.09 57) 46%); }
+.outfit-panel-three { background: linear-gradient(160deg, oklch(0.44 0.06 190) 0 54%, oklch(0.75 0.06 83) 54%); }
+
+@media (max-width: 640px) { .item-image { height: 190px; } .outfit-panel { min-height: 125px; } }

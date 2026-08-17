@@ -1,0 +1,638 @@
+'use client'
+
+import { useMemo, useState, useEffect } from 'react'
+import {
+  Archive,
+  ArrowUpRight,
+  BarChart3,
+  CalendarDays,
+  ChevronDown,
+  CircleHelp,
+  Heart,
+  LayoutDashboard,
+  Plus,
+  Search,
+  Shirt,
+  Sparkles,
+  UserRound,
+  X,
+  LogIn,
+  Loader2,
+  AlertTriangle,
+  UserPlus,
+  Menu,
+  CheckCheck,
+  X as XIcon,
+} from 'lucide-react'
+import wardrobeService, { type WardrobeItem } from '@/lib/mockData/wardrobe'
+
+export default function WardrobePage() {
+  const [items, setItems] = useState<WardrobeItem[]>([])
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState('All items')
+  const [showAdd, setShowAdd] = useState(false)
+  const [showFilters, setShowFilters] = useState(false)
+  const [selectedItem, setSelectedItem] = useState<WardrobeItem | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [sortBy, setSortBy] = useState<'name' | 'worn' | 'added' | 'category'>('added')
+
+  // Load mock data on mount
+  useEffect(() => {
+    const loadData = async () => {
+      setLoading(true)
+      try {
+        // Simulate loading wardrobe items
+        const wardrobeItems = await wardrobeService.getAllItems()
+        setItems(wardrobeItems)
+      } catch (error) {
+        console.error('Failed to load wardrobe:', error)
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    loadData()
+  }, [])
+
+  const filteredItems = useMemo(() => {
+    let filtered = [...items]
+
+    // Apply search filter
+    if (query.trim()) {
+      const searchQuery = query.toLowerCase().trim()
+      filtered = filtered.filter(item =>
+        `${item.name} ${item.brand || ''} ${item.category} ${item.color || ''}`.toLowerCase().includes(searchQuery)
+      )
+    }
+
+    // Apply category filter
+    if (filter !== 'All items') {
+      filtered = filtered.filter(item => item.category === filter)
+    }
+
+    // Apply sorting
+    switch (sortBy) {
+      case 'name':
+        filtered.sort((a, b) => a.name.localeCompare(b.name))
+        break
+      case 'worn':
+        filtered.sort((a, b) => b.worn - a.worn)
+        break
+      case 'added':
+        filtered.sort((a, b) => new Date(b.id).getTime() - new Date(a.id).getTime())
+        break
+      case 'category':
+        filtered.sort((a, b) => a.category.localeCompare(b.category))
+        break
+    }
+
+    return filtered
+  }, [items, query, filter, sortBy])
+
+  function addItem(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setLoading(true)
+
+    const form = new FormData(event.currentTarget)
+    const name = String(form.get('name') || 'New wardrobe piece')
+    const category = String(form.get('category') || 'Tops')
+    const subcategory = String(form.get('subcategory') || '')
+    const brand = String(form.get('brand') || '')
+    const color = String(form.get('color') || '')
+    const size = String(form.get('size') || '')
+    const material = String(form.get('material') || '')
+    const season = String(form.get('season') || '')
+    const occasion = String(form.get('occasion') || '')
+    const style = String(form.get('style') || '')
+    const fit = String(form.get('fit') || '')
+    const notes = String(form.get('notes') || '')
+    const purchasePrice = parseFloat(form.get('purchasePrice') as string) || 0
+
+    // Add new item using service
+    const newItem = wardrobeService.addItem({
+      name,
+      category,
+      subcategory: subcategory || undefined,
+      brand: brand || undefined,
+      color: color || undefined,
+      size: size || undefined,
+      material: material || undefined,
+      season: season || undefined,
+      occasion: occasion || undefined,
+      style: style || undefined,
+      fit: fit || undefined,
+      notes: notes || undefined,
+      purchasePrice: purchasePrice > 0 ? purchasePrice : undefined,
+      worn: 0,
+      favorite: false
+    })
+
+    // Update local state
+    setItems(prev => [newItem, ...prev])
+    setShowAdd(false)
+    setLoading(false)
+  }
+
+  function toggleFavorite(item: WardrobeItem) {
+    setLoading(true)
+    const updatedItem = wardrobeService.updateItem(item.id, {
+      favorite: !item.favorite
+    })
+    if (updatedItem) {
+      setItems(prev => prev.map(i => i.id === item.id ? updatedItem : i))
+      setSelectedItem(updatedItem)
+    }
+    setLoading(false)
+  }
+
+  function deleteItem(itemId: string) {
+    if (!window.confirm('Are you sure you want to delete this item?')) return
+
+    setLoading(true)
+    const success = wardrobeService.deleteItem(itemId)
+    if (success) {
+      setItems(prev => prev.filter(item => item.id !== itemId))
+      if (selectedItem?.id === itemId) setSelectedItem(null)
+    }
+    setLoading(false)
+  }
+
+  function handleItemClick(item: WardrobeItem) {
+    setSelectedItem(item)
+  }
+
+  return (
+    <div className="mx-auto max-w-7xl px-5 py-8 md:px-10 md:py-12">
+      {/* Page Header */}
+      <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center mb-6">
+        <div className="flex flex-col">
+          <h1 className="font-serif text-3xl tracking-tight">My Wardrobe</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Everything you own, organized in one place
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => setShowFilters(!showFilters)}
+            className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium rounded-border border-border hover:bg-muted"
+          >
+            <Menu size={20} />
+            <span className="hidden md:inline">Filters</span>
+          </button>
+          <button
+            onClick={() => setShowAdd(true)}
+            className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium rounded-border bg-primary text-primary-foreground hover:bg-primary/80"
+          >
+            <Plus size={20} />
+            <span className="hidden md:inline">Add item</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Search Bar */}
+      <div className="mb-6">
+        <div className="relative">
+          <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+            <Search size={20} className="text-muted-foreground" />
+          </div>
+          <input
+            type="text"
+            placeholder="Search by name, brand, color, or category..."
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="block w-full pl-10 pr-3 py-2.5 text-sm rounded-border border-border bg-background focus:outline-none focus:ring-2 focus:ring-ring"
+          />
+        </div>
+      </div>
+
+      {/* Filters Panel (Mobile) */}
+      {showFilters && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/50 backdrop-blur-sm">
+          <div className="bg-card p-6 w-full max-w-md rounded-xl shadow-lg">
+            <div className="flex items-start justify-between mb-4">
+              <h2 className="font-serif text-xl">Filters</h2>
+              <button
+                onClick={() => setShowFilters(false)}
+                className="p-1 rounded-hover hover:bg-muted"
+              >
+                <XIcon size={20} />
+              </button>
+            </div>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium mb-1">Category</label>
+                <select
+                  value={filter}
+                  onChange={(e) => setFilter(e.target.value)}
+                  className="w-full px-3 py-2 rounded-border border-border bg-background focus:outline-none focus:ring-2 focus:ring-ring"
+                >
+                  {wardrobeService.filters.categories.map((category) => (
+                    <option key={category} value={category}>
+                      {category}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Sort by</label>
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as any)}
+                  className="w-full px-3 py-2 rounded-border border-border bg-background focus:outline-none focus:ring-2 focus:ring-ring"
+                >
+                  <option value="added">Recently added</option>
+                  <option value="name">Name (A-Z)</option>
+                  <option value="worn">Most worn</option>
+                  <option value="category">Category</option>
+                </select>
+              </div>
+              <div className="flex justify-end pt-4">
+                <button
+                  onClick={() => setShowFilters(false)}
+                  className="px-4 py-2 text-sm font-medium rounded-border border-border text-muted-foreground hover:bg-muted"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => setShowFilters(false)}
+                  className="ml-2 px-4 py-2 text-sm font-medium rounded-border bg-primary text-primary-foreground hover:bg-primary/80"
+                >
+                  Apply
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Loading State */}
+      {loading && !items.length && (
+        <div className="text-center py-12">
+          <Loader2 className="h-8 w-8 mx-auto mb-4" />
+          <p className="text-sm text-muted-foreground">Loading your wardrobe...</p>
+        </div>
+      )}
+
+      {/* Empty State */}
+      {!loading && items.length === 0 && !showAdd && (
+        <div className="text-center py-12">
+          <p className="text-xs font-medium text-muted-foreground mb-2">Your wardrobe is waiting.</p>
+          <button
+            onClick={() => setShowAdd(true)}
+            className="flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium rounded-border bg-primary text-primary-foreground hover:bg-primary/80"
+          >
+            <Plus size={20} />
+            Add your first item
+          </button>
+        </div>
+      )}
+
+      {/* Items Grid */}
+      {!loading && items.length > 0 && (
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {filteredItems.map((item) => (
+            <div
+              key={item.id}
+              onClick={() => handleItemClick(item)}
+              className={`group cursor-pointer border border-border bg-card rounded-xl p-4 transition-all hover:shadow-lg ${selectedItem?.id === item.id ? 'ring-2 ring-primary' : ''}`}
+            >
+              {/* Item Image */}
+              <div className="h-48 w-full mb-4 flex items-center justify-center bg-muted rounded-lg">
+                <Shirt size={32} className="text-muted-foreground opacity-75" />
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <div className="flex space-x-2">
+                    {/* Category Badge */}
+                    <span className="px-2 py-0.5 text-xs rounded-full bg-primary text-primary-foreground">
+                      {item.category}
+                    </span>
+                    {/* Favorite Badge */}
+                    {item.favorite && (
+                      <span className="px-2 py-0.5 text-xs rounded-full bg-warning text-warning-foreground">
+                        <CheckCheck size={12} />
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Item Info */}
+              <div className="space-y-3">
+                <div className="flex items-start justify-between">
+                  <h3 className="font-serif text-lg">{item.name}</h3>
+                  <span className="px-2 py-0.5 text-xs rounded-full bg-muted text-muted-foreground">
+                    {item.worn} wears
+                  </span>
+                </div>
+                <div className="text-sm text-muted-foreground">
+                  {item.brand || 'No brand'} • {item.color || 'No color'}
+                </div>
+                <div className="flex flex-wrap gap-2 mb-2">
+                  {item.season && (
+                    <span className="px-2 py-0.5 text-xs rounded-full bg-muted text-muted-foreground">
+                      {item.season}
+                    </span>
+                  )}
+                  {item.occasion && (
+                    <span className="px-2 py-0.5 text-xs rounded-full bg-muted text-muted-foreground">
+                      {item.occasion}
+                    </span>
+                  )}
+                  {item.style && (
+                    <span className="px-2 py-0.5 text-xs rounded-full bg-muted text-muted-foreground">
+                      {item.style}
+                    </span>
+                  )}
+                </div>
+                {item.material && (
+                  <p className="text-xs text-muted-foreground">{item.material}</p>
+                )}
+              </div>
+              <div className="flex items-start justify-between mt-3 text-xs font-medium">
+                <span>{item.purchasePrice ? `$${item.purchasePrice}` : 'No price'}</span>
+                <span>{item.size || 'No size'}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Item Detail Sidebar */}
+      {selectedItem && (
+        <aside className="mt-8 flex-shrink-0 w-full md:w-80 md:ml-8">
+          <div className="bg-card p-6 rounded-xl shadow-lg border border-border">
+            <div className="flex items-start justify-between mb-4">
+              <h2 className="font-serif text-xl">{selectedItem.name}</h2>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => toggleFavorite(selectedItem)}
+                  className="p-1 rounded-hover hover:bg-muted"
+                >
+                  <Heart size={20} fill={selectedItem.favorite ? 'currentColor' : 'none'} />
+                </button>
+                <button
+                  onClick={() => setSelectedItem(null)}
+                  className="p-1 rounded-hover hover:bg-muted"
+                >
+                  <XIcon size={20} />
+                </button>
+              </div>
+            </div>
+            <div className="grid gap-4 mb-6">
+              <div>
+                <p className="text-xs font-medium text-muted-foreground">Category</p>
+                <p className="text-sm font-semibold">{selectedItem.category}</p>
+              </div>
+              <div>
+                <p className="text-xs font-medium text-muted-foreground">Brand</p>
+                <p className="text-sm font-semibold">{selectedItem.brand || '—'}</p>
+              </div>
+              <div>
+                <p className="text-xs font-medium text-muted-foreground">Color</p>
+                <p className="text-sm font-semibold">{selectedItem.color || '—'}</p>
+              </div>
+              <div>
+                <p className="text-xs font-medium text-muted-foreground">Size</p>
+                <p className="text-sm font-semibold">{selectedItem.size || '—'}</p>
+              </div>
+              <div>
+                <p className="text-xs font-medium text-muted-foreground">Material</p>
+                <p className="text-sm font-semibold">{selectedItem.material || '—'}</p>
+              </div>
+              <div>
+                <p className="text-xs font-medium text-muted-foreground">Season</p>
+                <p className="text-sm font-semibold">{selectedItem.season || '—'}</p>
+              </div>
+              <div>
+                <p className="text-xs font-medium text-muted-foreground">Occasion</p>
+                <p className="text-sm font-semibold">{selectedItem.occasion || '—'}</p>
+              </div>
+              <div>
+                <p className="text-xs font-medium text-muted-foreground">Style</p>
+                <p className="text-sm font-semibold">{selectedItem.style || '—'}</p>
+              </div>
+              <div>
+                <p className="text-xs font-medium text-muted-foreground">Fit</p>
+                <p className="text-sm font-semibold">{selectedItem.fit || '—'}</p>
+              </div>
+            </div>
+            <div className="border-t pt-5">
+              <p className="text-xs font-medium text-muted-foreground mb-2">Usage Statistics</p>
+              <div className="space-y-2">
+                <div className="flex items-start justify-between">
+                  <span className="text-xs font-medium">Times worn:</span>
+                  <span className="text-sm font-semibold">{selectedItem.worn}</span>
+                </div>
+                <div className="flex items-start justify-between">
+                  <span className="text-xs font-medium">Added:</span>
+                  <span className="text-sm font-secondary">
+                    {new Date(selectedItem.id).toLocaleDateString()}
+                  </span>
+                </div>
+                <div className="flex items-start justify-between">
+                  <span className="text-xs font-medium">Last worn:</span>
+                  <span className="text-sm font-secondary">
+                    {selectedItem.worn > 0 ? 'Within last month' : 'Never worn'}
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div className="mt-6">
+              <p className="text-xs font-medium text-muted-foreground mb-2">Actions</p>
+              <div className="space-y-3">
+                <button
+                  onClick={() => {
+                    // Add to outfit
+                    alert('Add to outfit - would open outfit builder in real implementation')
+                  }}
+                  className="w-full flex items-center justify-center px-4 py-2 text-sm font-medium rounded-border border-border text-muted-foreground hover:bg-muted"
+                >
+                  <Shirt size={20} className="mr-2" />
+                  Add to outfit
+                </button>
+                <button
+                  onClick={() => {
+                    // Mark as worn
+                    alert('Mark as worn - would connect to API in real implementation')
+                  }}
+                  className="w-full flex items-center justify-center px-4 py-2 text-sm font-medium rounded-border bg-primary text-primary-foreground hover:bg-primary/80"
+                >
+                  <ArrowUpRight size={20} className="mr-2" />
+                  Mark as worn
+                </button>
+                <button
+                  onClick={() => {
+                    // Edit item
+                    alert('Edit item - would open edit form in real implementation')
+                  }}
+                  className="w-full flex items-center justify-center px-4 py-2 text-sm font-medium rounded-border border-border text-muted-foreground hover:bg-muted"
+                >
+                  <Menu size={20} className="mr-2" />
+                  Edit item
+                </button>
+                {selectedItem.favorite ? (
+                  <button
+                    onClick={() => toggleFavorite(selectedItem)}
+                    className="w-full flex items-center justify-center px-4 py-2 text-sm font-medium rounded-border border-border text-destructive hover:bg-destructive/10"
+                  >
+                    <XIcon size={20} className="mr-2" />
+                    Remove favorite
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => toggleFavorite(selectedItem)}
+                    className="w-full flex items-center justify-center px-4 py-2 text-sm font-medium rounded-border border-border text-muted-foreground hover:bg-muted"
+                  >
+                    <CheckCheck size={20} className="mr-2" />
+                    Add to favorites
+                  </button>
+                )}
+                <button
+                  onClick={() => {
+                    // Delete item
+                    deleteItem(selectedItem.id)
+                  }}
+                  className="w-full flex items-center justify-center px-4 py-2 text-sm font-medium rounded-border border-border text-destructive hover:bg-destructive/10"
+                >
+                  <Trash2 size={20} className="mr-2" />
+                  Delete item
+                </button>
+              </div>
+            </div>
+          </div>
+        </aside>
+      )}
+    </div>
+  )
+}
+
+// Helper components
+function AlertTriangle() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M12 9v2m0 4h.01" />
+      <path d="M12 5a9 9 0 0 1 9 9a9.006 9.006 0 0 1-4.775 10.362A6.006 6.006 0 0 0+12 16a6.006 6.006 0 0 0-6-6c0-3.314 2.686-6 6-6Z" />
+    </svg>
+  )
+}
+
+function Loader2() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M12 2v4" />
+      <path d="M12 18v4" />
+      <path d="M4.93 4.93l2.83 2.83" />
+      <path d="M16.24 16.24l2.83 2.83" />
+      <path d="M2 12h4" />
+      <path d="M18 12h4" />
+      <path d="M4.93 19.07l2.83-2.83" />
+      <path d="M16.24 7.76l2.83-2.83" />
+    </svg>
+  )
+}
+
+function LogIn() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M11 7 11 11a2 2 0 0 0 2 2h2" />
+    </svg>
+  )
+}
+
+function UserPlus() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4-4v2" />
+      <path d="m10 7 4 4 4-4" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  )
+}
+
+function Shirt() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M12 4l2 8h4l-3 3-2 6-6-4-2-6-3 3 4-8z" />
+    </svg>
+  )
+}
+
+function Trash2() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M3 6h18" />
+      <path d="M19 6v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6" />
+      <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+    </svg>
+  )
+}
+
+function CheckCheck() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M20 6 9 17l-5-5" />
+    </svg>
+  )
+}

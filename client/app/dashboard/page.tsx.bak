@@ -1,0 +1,569 @@
+'use client'
+
+import { useMemo, useState, useEffect } from 'react'
+import {
+  Archive,
+  ArrowUpRight,
+  BarChart3,
+  CalendarDays,
+  ChevronDown,
+  CircleHelp,
+  Heart,
+  LayoutDashboard,
+  Plus,
+  Search,
+  Shirt,
+  Sparkles,
+  UserRound,
+  X,
+  LogIn,
+  Loader2,
+  AlertTriangle,
+  UserPlus,
+} from 'lucide-react'
+import wardrobeService, { type WardrobeItem, type Outfit } from '@/lib/mockData/wardrobe'
+
+export default function DashboardPage() {
+  const [activeNav, setActiveNav] = useState('Dashboard')
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState('All items')
+  const [items, setItems] = useState<WardrobeItem[]>([])
+  const [outfits, setOutfits] = useState<Outfit[]>([])
+  const [showAdd, setShowAdd] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [currentDate, setCurrentDate] = useState(new Date())
+
+  // Load mock data on mount
+  useEffect(() => {
+    const loadData = async () => {
+      setLoading(true)
+      try {
+        // Simulate loading wardrobe items
+        const wardrobeItems = await wardrobeService.getAllItems()
+        setItems(wardrobeItems)
+
+        // Simulate loading outfits
+        const outfitList = await wardrobeService.getOutfits()
+        setOutfits(outfitList)
+      } catch (error) {
+        console.error('Failed to load data:', error)
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    loadData()
+  }, [])
+
+  // Format date for greeting
+  const formattedDate = currentDate.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
+
+  // Get current hour for greeting
+  const currentHour = currentDate.getHours()
+  let greeting = 'Good evening'
+  if (currentHour < 12) greeting = 'Good morning'
+  else if (currentHour < 18) greeting = 'Good afternoon'
+
+  const filteredItems = useMemo(() => items.filter((item) => {
+    const matchesQuery = `${item.name} ${item.brand || ''} ${item.category} ${item.color || ''}`.toLowerCase().includes(query.toLowerCase())
+    const matchesFilter = filter === 'All items' || item.category === filter
+    return matchesQuery && matchesFilter
+  }), [filter, items, query])
+
+  // Calculate stats
+  const totalWears = items.reduce((sum, item) => sum + item.worn, 0)
+  const mostWornItem = items.reduce((max, item) => item.worn > max.worn ? item : max, items[0])
+  const rarelyWornItems = items.filter(item => item.worn <= 3)
+  const recentlyAddedItems = [...items].sort((a, b) =>
+    new Date(b.id).getTime() - new Date(a.id).getTime()
+  ).slice(0, 6)
+
+  // Mock outfit suggestions (top 3 most worn combinations)
+  const mockOutfitSuggestions = useMemo(() => {
+    // In a real implementation, this would come from an AI service or recommendation engine
+    // For now, we'll create some hardcoded suggestions based on popular items
+    const suggestions: Array<{
+      id: string
+      name: string
+      items: WardrobeItem[]
+      occasion: string
+      style: string
+      worn: number
+    }> = [
+      {
+        id: '1',
+        name: 'Casual Friday',
+        items: [
+          items.find(i => i.id === '3')!, // Navy polo
+          items.find(i => i.id === '5')!, // Beige chinos
+          items.find(i => i.id === '9')!  // White sneakers
+        ].filter(Boolean) as WardrobeItem[],
+        occasion: 'Casual',
+        style: 'Smart Casual',
+        worn: 5
+      },
+      {
+        id: '2',
+        name: 'Office Ready',
+        items: [
+          items.find(i => i.id === '2')!, // White Oxford shirt
+          items.find(i => i.id === '7')!, // Black relaxed trousers
+          items.find(i => i.id === '11')! // Brown loafers
+        ].filter(Boolean) as WardrobeItem[],
+        occasion: 'Office',
+        style: 'Formal',
+        worn: 8
+      },
+      {
+        id: '3',
+        name: 'Weekend Casual',
+        items: [
+          items.find(i => i.id === '1')!, // Black oversized cotton shirt
+          items.find(i => i.id === '6')!, // Dark blue straight-fit jeans
+          items.find(i => i.id === '10')! // Black sneakers
+        ].filter(Boolean) as WardrobeItem[],
+        occasion: 'Casual',
+        style: 'Minimal',
+        worn: 12
+      }
+    ].filter(suggestion => suggestion.items.length === 3) // Only include suggestions where all items were found
+
+    return suggestions
+  }, [items])
+
+  function addItem(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setLoading(true)
+
+    const form = new FormData(event.currentTarget)
+    const name = String(form.get('name') || 'New wardrobe piece')
+    const category = String(form.get('category') || 'Tops')
+
+    // Add new item using service
+    const newItem = wardrobeService.addItem({
+      name,
+      category,
+      color: 'New',
+      brand: 'Added just now',
+      size: 'M',
+      season: 'All Season',
+      occasion: 'Casual',
+      style: 'Minimal',
+      material: 'Unknown',
+      worn: 0,
+      purchasePrice: 0
+    })
+
+    // Update local state
+    setItems(prev => [newItem, ...prev])
+    setShowAdd(false)
+    setLoading(false)
+  }
+
+  if (loading) {
+    return (
+      <div className="flex h-[calc(100vh-64px)] items-center justify-center">
+        <div className="text-center">
+          <Loader2 className="h-8 w-8 mx-auto mb-4" />
+          <p className="text-sm text-muted-foreground">Loading your wardrobe...</p>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="mx-auto max-w-7xl px-5 py-8 md:px-10 md:py-12">
+      {/* Dashboard Header */}
+      <div className="flex flex-col justify-between gap-5 md:flex-row md:items-end mb-8">
+        <div className="flex flex-col">
+          <p className="text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">
+            {formattedDate}
+          </p>
+          <h1 className="mt-3 font-serif text-4xl tracking-tight md:text-5xl">
+            {greeting}, {currentDate.getDate() === new Date().getDate() ? 'there' : 'friend'}. <em className="font-normal text-primary">What works today?</em>
+          </h1>
+          <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">
+            Your wardrobe, intelligent. See what to wear, understand what you own, and discover new combinations.
+          </p>
+        </div>
+        <div className="flex items-center gap-4">
+          <button
+            onClick={() => setShowAdd(true)}
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-transform hover:-translate-y-0.5"
+          >
+            <Plus size={17} />
+            Add item
+          </button>
+          <button
+            onClick={() => {
+              // Trigger outfit generation
+              alert('Outfit generation triggered - would connect to API in real implementation')
+            }}
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary-foreground px-4 text-sm font-medium text-primary hover:bg-primary-foreground/80"
+          >
+            <Sparkles size={17} />
+            Generate outfit
+          </button>
+        </div>
+      </div>
+
+      {/* Today's Outfit - Prominent Feature */}
+      <div className="border border-border bg-card rounded-xl p-6 mb-8">
+        <div className="flex items-start justify-between gap-6">
+          <div className="flex-shrink-0">
+            <h2 class="font-serif text-2xl mb-2">Today\'s Outfit</h2>
+            <p className="text-sm text-muted-foreground mb-4">Curated for you based on weather, calendar, and what you wear most</p>
+            <div className="flex items-start gap-6">
+              {/* Outfit Items */}
+              <div className="space-x-4">
+                {/* Top */}
+                <div className="flex flex-col items-center">
+                  <div className="w-24 h-24 bg-muted rounded-xl flex items-center justify-center mb-2">
+                    <Shirt size={16} className="text-muted-foreground" />
+                  </div>
+                  <p className="text-xs font-medium text-center">Top</p>
+                  <p className="text-xs text-muted-foreground text-center">Navy polo</p>
+                </div>
+                {/* Bottom */}
+                <div className="flex flex-col items-center">
+                  <div className="w-24 h-24 bg-muted rounded-xl flex items-center justify-center mb-2">
+                    <Shirt size={16} className="text-muted-foreground" />
+                  </div>
+                  <p className="text-xs font-medium text-center">Bottom</p>
+                  <p className="text-xs text-muted-foreground text-center">Beige chinos</p>
+                </div>
+                {/* Shoes */}
+                <div className="flex flex-col items-center">
+                  <div className="w-24 h-24 bg-muted rounded-xl flex items-center justify-center mb-2">
+                    <Shirt size={16} className="text-muted-foreground" />
+                  </div>
+                  <p className="text-xs font-medium text-center">Shoes</p>
+                  <p className="text-xs text-muted-foreground text-center">White sneakers</p>
+                </div>
+                {/* Accessory */}
+                <div className="flex flex-col items-center">
+                  <div className="w-24 h-24 bg-muted rounded-xl flex items-center justify-center mb-2">
+                    <Shirt size={16} className="text-muted-foreground" />
+                  </div>
+                  <p className="text-xs font-medium text-center">Accessory</p>
+                  <p className="text-xs text-muted-foreground text-center">Silver watch</p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="flex-1 space-y-4">
+            <div className="flex items-start gap-3">
+              <p className="text-xs font-medium">Occasion:</p>
+              <p className="text-xs text-muted-foreground">Casual Friday</p>
+            </div>
+            <div className="flex items-start gap-3">
+              <p className="text-xs font-medium">Style:</p>
+              <p className="text-xs text-muted-foreground">Smart Casual</p>
+            </div>
+            <div className="flex items-start gap-3">
+              <p className="text-xs font-medium">Worn:</p>
+              <p className="text-xs text-muted-foreground">5 times</p>
+            </div>
+            <div className="flex justify-end space-x-3">
+              <button
+                onClick={() => {
+                  // Mark as worn
+                  alert('Outfit marked as worn - would connect to API in real implementation')
+                }}
+                className="text-xs font-medium text-primary-foreground hover:underline"
+              >
+                Wear this outfit
+              </button>
+              <button
+                onClick={() => {
+                  // Save outfit
+                  alert('Outfit saved - would connect to API in real implementation')
+                }}
+                className="text-xs font-medium text-muted-foreground hover:text-foreground"
+              >
+                Save as outfit
+              </button>
+              <button
+                onClick={() => {
+                  // Edit outfit
+                  alert('Edit outfit - would connect to API in real implementation')
+                }}
+                className="text-xs font-medium text-muted-foreground hover:text-foreground"
+              >
+                Edit
+              </button>
+            </div>
+          </div>
+        </div>
+        <div className="mt-4 pt-4 border-t border-border">
+          <p className="text-xs font-medium text-muted-foreground">Why this works:</p>
+          <p className="mt-1 text-sm leading-5 text-muted-foreground">
+            The navy polo provides a clean base, beige chinos add warmth and versatility, white sneakers keep it fresh, and the silver watch adds a touch of sophistication. This combination has worked well in similar weather conditions.
+          </p>
+        </div>
+      </div>
+
+      {/* Stats Grid */}
+      <div className="grid gap-4 mb-8">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="border border-border bg-card p-4">
+            <p className="text-xs text-muted-foreground">Total items</p>
+            <p className="mt-3 font-serif text-3xl">{items.length}</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              +{items.filter(item => item.purchasePrice > 0 && parseInt(item.id) > 14).length} this month
+            </p>
+          </div>
+          <div className="border border-border bg-card p-4">
+            <p className="text-xs text-muted-foreground">Most worn</p>
+            <p className="mt-3 font-serif text-3xl">{mostWornItem.worn}</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {mostWornItem.name}
+            </p>
+          </div>
+          <div className="border border-border bg-card p-4">
+            <p className="text-xs text-muted-foreground">Wardrobe utilization</p>
+            <p className="mt-3 font-serif text-3xl">
+              {Math.round(((items.length - rarelyWornItems.length) / items.length) * 100)}%
+            </p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {rarelyWornItems.length} items rarely worn
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Recently Added & Wear More Sections */}
+      <div className="grid gap-6 mb-8">
+        {/* Recently Added */}
+        <div className="border border-border bg-card rounded-xl p-6">
+          <div className="flex items-start justify-between mb-4">
+            <h2 class="font-serif text-2xl">Recently Added</h2>
+            <p className="text-xs text-muted-foreground">
+              {recentlyAddedItems.length} items added recently
+            </p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            {recentlyAddedItems.map((item) => (
+              <div key={item.id} className="border border-border bg-card p-3 text-center">
+                <div className="h-24 bg-muted rounded-lg flex items-center justify-center mb-2">
+                  <Shirt size={16} className="text-muted-foreground" />
+                </div>
+                <p className="text-xs font-medium">{item.name}</p>
+                <p className="text-xs text-muted-foreground">{item.brand}</p>
+                <p className="text-xs text-muted-foreground">{item.worn} wears</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Wear More (Underused Items) */}
+        <div className="border border-border bg-card rounded-xl p-6">
+          <div className="flex items-start justify-between mb-4">
+            <h2 class="font-serif text-2xl">Wear more</h2>
+            <p className="text-xs text-muted-foreground">
+              {rarelyWornItems.length} items deserve another day out
+            </p>
+          </div>
+          {rarelyWornItems.length > 0 ? (
+            <div className="grid gap-4 sm:grid-cols-3">
+              {rarelyWornItems.slice(0, 6).map((item) => (
+                <div key={item.id} className="border border-border bg-card p-3 text-center">
+                  <div className="h-24 bg-muted rounded-lg flex items-center justify-center mb-2">
+                    <Shirt size={16} className="text-muted-foreground" />
+                  </div>
+                  <p className="text-xs font-medium">{item.name}</p>
+                  <p className="text-xs text-muted-foreground">{item.brand}</p>
+                  <p className="text-xs text-muted-foreground">{item.worn} wears</p>
+                  <p className="mt-2">
+                    <button
+                      onClick={() => {
+                        // Style this item
+                        alert(`Style ${item.name} - would connect to API in real implementation`)
+                      }}
+                      className="text-xs font-medium text-primary hover:text-primary/80"
+                    >
+                      Style this
+                    </button>
+                  </p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-center text-xs text-muted-foreground">
+              All items are getting regular wear - great job!
+            )
+          )}
+          <div className="mt-4 text-center">
+            <button
+              onClick={() => {
+                // Explore underused items
+                alert('Explore underused items - would connect to API in real implementation')
+              }}
+              className="text-xs font-medium text-muted-foreground hover:text-foreground"
+            >
+              Explore underused items
+            </button>
+          </div>
+        }
+      </div>
+
+      {/* Outfit Suggestions */}
+      <div className="border border-border bg-card rounded-xl p-6">
+        <div className="flex items-start justify-between mb-4">
+          <h2 class="font-serif text-2xl">Outfit suggestions</h2>
+          <p className="text-xs text-muted-foreground">
+            combinations from your existing wardrobe
+          </p>
+        </div>
+        <div className="grid gap-4">
+          {mockOutfitSuggestions.map((outfit) => (
+            <div key={outfit.id} className="border border-border bg-card p-4">
+              <div className="flex items-start justify-between mb-3">
+                <h3 className="font-serif text-xl">{outfit.name}</h3>
+                <div className="flex items-start gap-2">
+                  <span className="px-2 py-0.5 text-xs rounded-full bg-primary text-primary-foreground">
+                    {outfit.occasion}
+                  </span>
+                  <span className="px-2 py-0.5 text-xs rounded-full bg-muted text-muted-foreground">
+                    {outfit.style}
+                  </span>
+                </div>
+              </div>
+              <div className="flex items-start gap-4">
+                {outfit.items.map((item) => (
+                  <div key={item.id} className="flex flex-col items-center">
+                    <div className="w-16 h-16 bg-muted rounded-lg flex items-center justify-center mb-1">
+                      <Shirt size={12} className="text-muted-foreground" />
+                    </div>
+                    <p className="text-xs">{item.name}</p>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-3 flex items-start gap-2">
+                <p className="text-xs font-medium">Worn:</p>
+                <p className="text-xs text-muted-foreground">{outfit.worn} times</p>
+              </div>
+              <div className="mt-3 flex justify-end">
+                <button
+                  onClick={() => {
+                    // View outfit
+                    alert(`View ${outfit.name} - would connect to API in real implementation`)
+                  }}
+                  className="text-xs font-medium text-muted-foreground hover:text-foreground"
+                >
+                  View
+                </button>
+                <button
+                  onClick={() => {
+                    // Wear outfit
+                    alert(`Wear ${outfit.name} - would connect to API in real implementation`)
+                  }}
+                  className="text-xs font-medium text-primary hover:text-primary/80"
+                >
+                  Wear
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// Helper components (same as login page)
+function AlertTriangle() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M12 9v2m0 4h.01" />
+      <path d="M12 5a9 9 0 0 1 9 9a9.006 9.006 0 0 1-4.775 10.362A6.006 6.006 0 0 0+12 16a6.006 6.006 0 0 0-6-6c0-3.314 2.686-6 6-6Z" />
+    </svg>
+  )
+}
+
+function Loader2() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M12 2v4" />
+      <path d="M12 18v4" />
+      <path d="M4.93 4.93l2.83 2.83" />
+      <path d="M16.24 16.24l2.83 2.83" />
+      <path d="M2 12h4" />
+      <path d="M18 12h4" />
+      <path d="M4.93 19.07l2.83-2.83" />
+      <path d="M16.24 7.76l2.83-2.83" />
+    </svg>
+  )
+}
+
+function LogIn() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M11 7 11 11a2 2 0 0 0 2 2h2" />
+    </svg>
+  )
+}
+
+function UserPlus() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4-4v2" />
+      <path d="m10 7 4 4 4-4" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  )
+}
+
+function Shirt() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M12 4l2 8h4l-3 3-2 6-6-4-2-6-3 3 4-8z" />
+    </svg>
+  )
+}
